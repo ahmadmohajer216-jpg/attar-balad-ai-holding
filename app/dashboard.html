@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مرکز فرماندهی سازمان هوش مصنوعی</title>
+<style>
+:root{--green:#173f35;--cream:#f5f0e4;--gold:#b89a5a;--ink:#23312c;--muted:#68766f}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:var(--green);color:#fff;padding:25px max(20px,calc((100% - 1100px)/2));border-bottom:4px solid var(--gold)}
+header h1{font-size:22px;margin:0 0 8px}header p{margin:0;color:#e2e8e2;font-size:13px}
+main{max-width:1100px;margin:24px auto;padding:0 16px}.owner{background:#fff;border-right:4px solid var(--gold);padding:15px;border-radius:12px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.tile,.panel{background:#fff;border:1px solid #e4dfd2;border-radius:12px;padding:16px}
+.num{font-size:27px;color:var(--green);font-weight:bold}.muted{font-size:12px;color:var(--muted)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:16px}
+h2{font-size:16px;margin:0 0 12px;color:var(--green)}ul{padding-right:18px;margin:8px 0}li{margin:9px 0;font-size:13px}
+.status{display:inline-block;background:#f0eadb;color:#6c5729;border-radius:30px;padding:5px 9px;font-size:11px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:28px}
+.auth{max-width:560px;background:#fff;border:1px solid #e4dfd2;border-radius:12px;padding:22px;margin:28px auto}
+.auth h2{margin-bottom:16px}.auth label{display:block;font-size:13px;margin:12px 0 5px}
+.auth input{width:100%;padding:11px;border:1px solid #c9c4b8;border-radius:7px;font:inherit}
+.auth button{background:var(--green);color:white;border:0;border-radius:7px;padding:11px 18px;font:inherit;cursor:pointer;margin-top:14px}
+.auth code,.codes{direction:ltr;unicode-bidi:plaintext;overflow-wrap:anywhere;background:#f5f0e4;padding:10px;border-radius:7px;display:block;margin:10px 0}
+.auth [role=alert]{color:#a22;min-height:1.5em}.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+</style></head><body>
+<header><h1>عطار بلد | مرکز فرماندهی سازمان هوش مصنوعی</h1><p>نسخه آزمایشی ۰.۱ — معماری ترکیبی، اولویت ابزارهای رایگان و متن‌باز</p></header>
+<main id="auth" class="auth" hidden></main>
+<main id="dashboard" hidden>
+<div class="topbar"><div><strong>وضعیت مالک: احراز هویت‌شده</strong></div><button id="logout" type="button">خروج از نشست</button></div>
+<div class="owner"><strong>👑 رئیس کل و تصمیم‌گیرنده نهایی: شما</strong><div class="muted">هیچ اقدام حساس، پرداخت، انتشار یا حذف بدون مجوز مالک انجام نمی‌شود.</div></div>
+<div class="grid" id="stats"><div class="tile">در حال دریافت اطلاعات…</div></div>
+<div class="panels">
+<section class="panel"><h2>پروژه‌ها</h2><div id="projects" class="muted">در حال بارگذاری…</div></section>
+<section class="panel"><h2>واحدها و مدیران تخصصی</h2><div id="agents" class="muted">در حال بارگذاری…</div></section>
+<section class="panel"><h2>رویدادهای اخیر</h2><div id="events" class="muted">در حال بارگذاری…</div></section>
+<section class="panel"><h2>مرحله بعد</h2><ul><li>احراز هویت و سطح دسترسی مالک</li><li>اتصال مدل محلی و آزمون سرعت</li><li>موتور گردش‌کار و بازیابی وظایف</li><li>اتصال امن MCP و سپس A2A</li><li>گزارش پیشرفت و کنترل کیفیت</li></ul><span class="status">هنوز در مرحله پایه؛ ایجنت‌ها اجرا نمی‌شوند</span></section>
+</div></main><footer>AI Holding Control Center · داده‌ها در پایگاه محلی ذخیره می‌شوند</footer>
+<script>
+const authPanel=document.getElementById('auth');
+const dashboard=document.getElementById('dashboard');
+function el(tag,attrs={},text=''){const node=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,v));node.textContent=text;return node}
+function showAuth(title,description){dashboard.hidden=true;authPanel.hidden=false;authPanel.replaceChildren(el('h2',{},title),el('p',{class:'muted'},description));}
+function formField(form,labelText,name,type='text',autocomplete='off'){
+ const label=el('label',{for:name},labelText),input=el('input',{id:name,name,type,required:'',autocomplete});
+ if(type==='password')input.minLength=12;
+ form.append(label,input);return input;
+}
+async function post(path,payload){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.detail||'درخواست انجام نشد');return body;}
+function showLogin(){
+ showAuth('ورود مالک','رمز عبور و کد شش‌رقمی Authenticator یا یک کد بازیابی را وارد کنید.');
+ const form=document.createElement('form'),user=formField(form,'نام کاربری','login-user','text','username'),pass=formField(form,'گذرواژه','login-password','password','current-password');
+ const code=formField(form,'کد Authenticator یا کد بازیابی','login-code','text','one-time-code');code.minLength=6;code.maxLength=32;
+ const message=el('p',{role:'alert'}),button=el('button',{type:'submit'},'ورود');form.append(button,message);form.addEventListener('submit',async e=>{e.preventDefault();message.textContent='';try{await post('/auth/login',{username:user.value,password:pass.value,code:code.value});await startApp();}catch(err){message.textContent=err.message;}});authPanel.append(form);
+}
+function showSetup(){
+ showAuth('راه‌اندازی امن مالک','این مرحله فقط روی همین رایانه انجام می‌شود. گذرواژه‌ای بلند انتخاب کنید و کلید را در برنامه Authenticator ثبت کنید.');
+ const form=document.createElement('form'),user=formField(form,'نام کاربری','setup-user','text','username'),pass=formField(form,'گذرواژه (حداقل ۱۲ نویسه)','setup-password','password','new-password');
+ const message=el('p',{role:'alert'}),button=el('button',{type:'submit'},'ساخت حساب و دریافت کلید');form.append(button,message);
+ form.addEventListener('submit',async e=>{e.preventDefault();message.textContent='';try{const data=await post('/auth/setup',{username:user.value,password:pass.value});showSetupConfirm(data,user.value);}catch(err){message.textContent=err.message;}});authPanel.append(form);
+}
+function showSetupConfirm(data,username){
+ showAuth('ثبت Authenticator','این کلید محرمانه است. آن را در برنامه Authenticator وارد کنید؛ پس از تأیید، کدهای بازیابی فقط یک بار نمایش داده می‌شوند.');
+ authPanel.append(el('p',{},'کلید راه‌اندازی'),el('code',{},data.secret),el('p',{class:'muted'},data.otpauth_uri));
+ const form=document.createElement('form'),code=formField(form,'کد شش‌رقمی برنامه','setup-code','text','one-time-code');code.minLength=6;code.maxLength=6;
+ const message=el('p',{role:'alert'}),button=el('button',{type:'submit'},'تأیید و ساخت کدهای بازیابی');form.append(button,message);
+ form.addEventListener('submit',async e=>{e.preventDefault();message.textContent='';try{const result=await post('/auth/setup/confirm',{code:code.value});showRecoveryCodes(result.recovery_codes,username);}catch(err){message.textContent=err.message;}});authPanel.append(form);
+}
+function showRecoveryCodes(codes,username){
+ showAuth('کدهای بازیابی را ذخیره کنید','هر کد فقط یک بار قابل استفاده است. این صفحه را ببندید یا کدها را ذخیره کنید؛ بعد برای ورود، کد Authenticator لازم است.');
+ const list=el('div',{class:'codes'});list.textContent=codes.join('\n');authPanel.append(list);
+ const button=el('button',{type:'button'},'کدها را ذخیره کردم؛ رفتن به ورود');button.addEventListener('click',showLogin);authPanel.append(button);
+}
+async function startApp(){
+ const r=await fetch('/auth/status'),state=await r.json();
+ if(state.setup_required){showSetup();return;}
+ if(!state.authenticated){showLogin();return;}
+ authPanel.hidden=true;dashboard.hidden=false;await load();
+}
+document.getElementById('logout').addEventListener('click',async()=>{try{await post('/auth/logout',{});}finally{showLogin();}});
+async function load(){
+ const responses=await Promise.all(['/api/overview','/api/projects','/api/agents','/api/events'].map(async u=>{const r=await fetch(u);if(r.status===401)throw new Error('ورود منقضی شده است');if(!r.ok)throw new Error('بارگذاری اطلاعات ناموفق بود');return r.json();}));
+ const [o,p,a,e]=responses;
+ const items=[['پروژه‌ها',o.projects],['ایجنت‌های ثبت‌شده',o.agents],['ایجنت‌های فعال',o.active_agents],['وظایف ثبت‌شده',o.tasks],['وظایف در صف',o.queued_tasks],['رویدادها',o.events]];
+ const stats=document.getElementById('stats');
+ stats.replaceChildren();
+ items.forEach(([label,value])=>{
+  const tile=document.createElement('div'); tile.className='tile';
+  const number=document.createElement('div'); number.className='num'; number.textContent=value;
+  const caption=document.createElement('div'); caption.className='muted'; caption.textContent=label;
+  tile.append(number,caption); stats.append(tile);
+ });
+ const projectList=document.getElementById('projects');
+ projectList.replaceChildren();
+ if(p.length===0){ projectList.textContent='هنوز پروژه‌ای ثبت نشده است'; }
+ else p.forEach(x=>{
+  const item=document.createElement('p'); const name=document.createElement('b'); name.textContent=x.name;
+  const details=document.createElement('span'); details.className='muted'; details.textContent=`${x.description} · ${x.status}`;
+  item.append(name,document.createElement('br'),details); projectList.append(item);
+ });
+ const agentList=document.createElement('ul');
+ a.forEach(x=>{
+  const item=document.createElement('li'); const name=document.createElement('b'); name.textContent=x.name;
+  const details=document.createElement('span'); details.className='muted'; details.textContent=`${x.department} — ${x.role}`;
+  const status=document.createElement('span'); status.className='status'; status.textContent=x.status;
+  item.append(name,document.createElement('br'),details,document.createTextNode(' '),status); agentList.append(item);
+ });
+ document.getElementById('agents').replaceChildren(agentList);
+ const eventTarget=document.getElementById('events');
+ if(e.length===0){ eventTarget.textContent='رویدادی ثبت نشده است'; }
+ else {
+  const eventList=document.createElement('ul');
+  e.slice(0,8).forEach(x=>{
+   const item=document.createElement('li'); item.append(document.createTextNode(x.message),document.createElement('br'));
+   const created=document.createElement('span'); created.className='muted'; created.textContent=new Date(x.created_at).toLocaleString('fa-IR');
+   item.append(created); eventList.append(item);
+  });
+  eventTarget.replaceChildren(eventList);
+ }
+}
+startApp().catch(()=>{showAuth('خطا در اتصال','وضعیت سرور را بررسی و صفحه را دوباره بارگذاری کنید.');});
+</script></body></html>
